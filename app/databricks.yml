@@ -1,0 +1,70 @@
+bundle:
+  name: artifact-wizard
+
+variables:
+  app_name:
+    description: Nombre del portal y sufijo del agente
+    default: artifact-wizard-${workspace.current_user.domain_friendly_name}
+  sql_warehouse_id:
+    description: SQL Warehouse ID
+  lakebase_branch:
+    description: Rama de Lakebase donde el Estudio guarda conversaciones, imagenes y borradores
+  lakebase_database:
+    description: Base de datos de Lakebase de esa rama
+
+resources:
+  jobs:
+    start_agent:
+      name: ${var.app_name}-start-agent
+      max_concurrent_runs: 1
+      queue:
+        enabled: false
+      timeout_seconds: 600
+      tasks:
+        - task_key: start_agent
+          notebook_task:
+            notebook_path: ./jobs/start_agent.py
+  apps:
+    app:
+      name: ${var.app_name}
+      description: "Artifact Wizard: portal con agente para crear y consumir artefactos HTML con Unity Catalog"
+      source_code_path: ./
+
+      # Start the app automatically on deploy.
+      lifecycle:
+        started: true
+      user_api_scopes:
+        - sql
+        - ai-gateway
+
+      # The resources which this app has access to.
+      resources:
+        - name: sql-warehouse
+          sql_warehouse:
+            id: ${var.sql_warehouse_id}
+            permission: CAN_USE
+
+        # Lakebase: memoria de las conversaciones del Estudio. El service principal crea el esquema `wizard`.
+        - name: postgres
+          postgres:
+            branch: ${var.lakebase_branch}
+            database: ${var.lakebase_database}
+            permission: CAN_CONNECT_AND_CREATE
+
+        # Agente de Agent Bricks desplegado como app. El service principal de este app lo invoca con CAN_USE.
+        - name: artifact-agent
+          app:
+            name: agent-bricks-${var.app_name}
+            permission: CAN_USE
+        - name: start-agent
+          job:
+            id: ${resources.jobs.start_agent.id}
+            permission: CAN_MANAGE_RUN
+
+targets:
+  prod:
+    default: true
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}/${var.app_name}
+    variables:
+      app_name: artifact-wizard

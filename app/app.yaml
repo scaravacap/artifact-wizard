@@ -1,0 +1,20 @@
+command: ['npm', 'run', 'start']
+env:
+  - name: DATABRICKS_WAREHOUSE_ID
+    valueFrom: sql-warehouse
+  - name: LAKEBASE_ENDPOINT
+    valueFrom: postgres
+  - name: ARTIFACT_AGENT_APP
+    value: agent-bricks-artifact-agent
+  - name: ARTIFACT_START_JOB_ID
+    valueFrom: start-agent
+  - name: ARTIFACT_SCHEMA
+    value: __SCHEMA__
+  - name: WIZARD_OWNER
+    value: "__OWNER__"
+  - name: WIZARD_TEAM
+    value: "__TEAM__"
+  - name: DEVELOPER_GROUP
+    value: artifact-wizard-developers
+  - name: CONSUMER_GROUP
+    value: artifact-wizard-consumers

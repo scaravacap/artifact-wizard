@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Personal y remuneración</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7f8;color:#142f3a;font:14px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1380px;margin:auto;padding:18px}
+header,nav,footer{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+header{background:#103341;color:white;border-radius:14px;padding:20px 24px;gap:24px}
+header div:first-child{margin-right:auto}
+small{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#a4e7dc}
+h1{font-size:clamp(20px,3vw,28px);margin:4px 0}h2{font-size:15px;margin:0 0 8px}
+strong{display:block;font-size:23px;margin-top:4px}
+nav,footer{padding:14px 0}input,select,button{background:white;color:inherit;font:inherit;border:1px solid #c7d5db;border-radius:7px;padding:8px 12px}
+input{flex:1;min-width:160px}button,select{cursor:pointer}button:hover:enabled{background:#e1f5f2}button:disabled{opacity:.45;cursor:default}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+article,section{background:white;padding:16px 20px;border:1px solid #dfe8ed;border-radius:12px}
+svg{width:100%;display:block;max-height:168px;fill:currentColor;font-size:13px}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;text-align:left;white-space:nowrap;font-size:13px}
+th,td{padding:10px;border-bottom:1px solid #e8eff2}th{background:#f4f7f8;color:#47616b;font-weight:600}
+th:last-child,td:last-child{text-align:right;font-weight:600}tbody tr:hover{background:#f6fbfb}
+.protected{color:#516679;background:#eaf0f6;padding:3px 9px;border-radius:12px;font-weight:500}
+footer{padding-bottom:0;color:#47616b;font-size:13px}#status{margin-right:auto}
+@media(max-width:760px){.charts{grid-template-columns:1fr}main{padding:6px}article,section{padding:12px}header{gap:12px}header div:first-child{width:100%}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><small>Recursos humanos · Datos sintéticos</small><h1>Personal y remuneración</h1>Corte al 1 de diciembre de 2026</div>
+    <div>Empleados<strong id="count"></strong></div>
+    <div>Salario medio mensual · USD<strong id="mean"></strong></div>
+  </header>
+  <nav aria-label="Filtrar personal">
+    <select id="pais" aria-label="País"><option value="">Todos los países</option></select>
+    <select id="area" aria-label="Área"><option value="">Todas las áreas</option></select>
+    <select id="nivel" aria-label="Nivel"><option value="">Todos los niveles</option></select>
+    <input id="query" type="search" aria-label="Buscar personal" placeholder="Nombre, cargo o ID">
+    <button id="reset">Limpiar filtros</button>
+  </nav>
+  <div class="charts">
+    <article><h2>Empleados por área</h2><svg id="areas" viewBox="0 0 460 162" role="img" aria-label="Empleados por área"></svg></article>
+    <article><h2>Empleados por país</h2><svg id="countries" viewBox="0 0 460 162" role="img" aria-label="Empleados por país"></svg></article>
+  </div>
+  <section>
+    <h2>Detalle por empleado</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>ID</th><th>Nombre</th><th>País</th><th>Cargo</th><th>Nivel</th><th>Ingreso</th><th>Salario mensual (USD)</th></tr></thead>
+        <tbody id="detail"></tbody>
+      </table>
+    </div>
+    <footer><span id="status" aria-live="polite"></span><button id="prev">Anterior</button><button id="next">Siguiente</button></footer>
+  </section>
+</main>
+<script>
+const rows = window.ARTIFACT_DATA.personal;
+const el = id => document.getElementById(id);
+const fields = ['pais','area','nivel'];
+const money = new Intl.NumberFormat('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2});
+const size = 10;
+let page = 0;
+function chart(id,field,data,color) {
+  const svg = el(id);
+  svg.replaceChildren();
+  function shape(type,attributes,text='') {
+    const node = document.createElementNS(svg.namespaceURI,type);
+    for(const [k,v] of Object.entries(attributes)) node.setAttribute(k,v);
+    node.textContent = text;
+    svg.append(node);
+  }
+  const groups = new Map();
+  for(const row of data) groups.set(row[field],(groups.get(row[field])||0)+1);
+  const max = Math.max(...groups.values(),1);
+  if(!data.length) shape('text',{x:0,y:30},'Sin resultados');
+  [...groups].sort((a,b)=>b[1]-a[1]).forEach(([name,n],i)=>{
+    const y = i * 162 / groups.size + 6;
+    shape('text',{x:0,y:y+12},name);
+    shape('rect',{x:106,y,width:300,height:14,rx:4,fill:'#eef4f6'});
+    shape('rect',{x:106,y,width:300*n/max,height:14,rx:4,fill:color});
+    shape('text',{x:454,y:y+12,'text-anchor':'end'},n);
+  });
+}
+function render() {
+  const query = el('query').value.trim().toLocaleLowerCase('es');
+  const data = rows.filter(r => fields.every(f=>!el(f).value || el(f).value===r[f]) &&
+    `${r.nombre} ${r.cargo} ${r.empleado_id}`.toLocaleLowerCase('es').includes(query));
+  el('count').textContent = data.length.toLocaleString('es-MX');
+  el('mean').textContent = !data.length ? 'Sin datos' : data.some(r=>r.salario===null) ? 'Protegido'
+    : money.format(data.reduce((total,r)=>total+Number(r.salario),0)/data.length);
+  chart('areas','area',data,'#087f76');
+  chart('countries','pais',data,'#336aab');
+  const start = page*size;
+  const body = el('detail');
+  body.replaceChildren();
+  for(const r of data.slice(start,start+size)) {
+    const tr = body.insertRow();
+    for(const value of [r.empleado_id,r.nombre,r.pais,r.cargo,r.nivel,r.fecha_ingreso]) tr.insertCell().textContent=value;
+    const cell = tr.insertCell();
+    if(r.salario===null) {
+      const badge = document.createElement('span');
+      badge.className='protected';
+      badge.textContent='Protegido';
+      cell.append(badge);
+    } else cell.textContent=money.format(r.salario);
+  }
+  el('status').textContent=data.length ? `${start+1} a ${Math.min(start+size,data.length)} de ${data.length} empleados` : 'Sin resultados para estos filtros';
+  el('prev').disabled=page===0;
+  el('next').disabled=start+size>=data.length;
+}
+function filter() { page=0; render(); }
+for(const f of fields) {
+  for(const value of [...new Set(rows.map(r=>r[f]))].sort()) el(f).add(new Option(value,value));
+  el(f).onchange=filter;
+}
+el('query').oninput=filter;
+el('reset').onclick=()=>{ for(const f of [...fields,'query']) el(f).value=''; filter(); };
+el('prev').onclick=()=>{page--;render()};
+el('next').onclick=()=>{page++;render()};
+render();
+</script>
+</body>
+</html>

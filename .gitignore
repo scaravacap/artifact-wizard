@@ -1,0 +1,16 @@
+.install/
+.databricks/
+.agentbricks/
+.env*
+*.tfstate*
+*.tfvars
+*.tfplan
+*.pem
+*.key
+node_modules/
+dist/
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+.pytest_cache/

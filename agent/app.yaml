@@ -1,0 +1,8 @@
+command: ['uv', 'run', 'start-server']
+env:
+  - name: MLFLOW_TRACKING_URI
+    value: databricks
+  - name: DESIGNER_MODEL
+    value: system.ai.gpt-6-3-astra
+  - name: GUARDRAIL_MODEL
+    value: system.ai.claude-haiku-5-5
